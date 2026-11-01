@@ -8,4 +8,6 @@ data class Payment(
     val sourceApp: String,
     val transactionReference: String?,
     val receivedAt: Long
-)
+) {
+    companion object
+}
