@@ -20,6 +20,8 @@ import androidx.navigation.compose.rememberNavController
 import com.atif.payvoice.data.local.PaymentLocalStorage
 import com.atif.payvoice.data.local.SettingsLocalStorage
 import com.atif.payvoice.data.repository.PaymentRepository
+import com.atif.payvoice.presentation.history.HistoryScreen
+import com.atif.payvoice.presentation.history.HistoryViewModel
 import com.atif.payvoice.presentation.home.HomeScreen
 import com.atif.payvoice.presentation.home.HomeViewModel
 import com.atif.payvoice.presentation.onboarding.OnboardingScreen
@@ -106,12 +108,17 @@ fun AppNavigation(
             )
         }
         composable(AppRoutes.HISTORY) {
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(text = "Payment History Screen")
-            }
+            val historyViewModel: HistoryViewModel = viewModel(
+                factory = HistoryViewModel.provideFactory(
+                    repository = repository
+                )
+            )
+            HistoryScreen(
+                viewModel = historyViewModel,
+                onNavigateBack = {
+                    navController.popBackStack()
+                }
+            )
         }
         composable(AppRoutes.SETTINGS) {
             Box(

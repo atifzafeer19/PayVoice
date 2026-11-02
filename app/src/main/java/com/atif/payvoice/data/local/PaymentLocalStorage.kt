@@ -1,6 +1,7 @@
 package com.atif.payvoice.data.local
 
 import com.atif.payvoice.domain.model.Payment
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -11,13 +12,16 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
 
-class PaymentLocalStorage(private val filesDir: File) {
+class PaymentLocalStorage(
+    private val filesDir: File,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
+) {
 
     private val file = File(filesDir, "payments.json")
     private val tempFile = File(filesDir, "payments.json.tmp")
     private val mutex = Mutex()
 
-    suspend fun save(payment: Payment): Unit = withContext(Dispatchers.IO) {
+    suspend fun save(payment: Payment): Unit = withContext(ioDispatcher) {
         mutex.withLock {
             if (!filesDir.exists()) {
                 filesDir.mkdirs()
@@ -30,7 +34,7 @@ class PaymentLocalStorage(private val filesDir: File) {
         }
     }
 
-    suspend fun loadAll(): List<Payment> = withContext(Dispatchers.IO) {
+    suspend fun loadAll(): List<Payment> = withContext(ioDispatcher) {
         mutex.withLock {
             if (!file.exists()) return@withContext emptyList()
             try {
@@ -51,7 +55,7 @@ class PaymentLocalStorage(private val filesDir: File) {
         }
     }
 
-    suspend fun clear(): Unit = withContext(Dispatchers.IO) {
+    suspend fun clear(): Unit = withContext(ioDispatcher) {
         mutex.withLock {
             if (file.exists()) {
                 file.delete()
@@ -62,11 +66,11 @@ class PaymentLocalStorage(private val filesDir: File) {
         }
     }
 
-    suspend fun totalAmount(): Double = withContext(Dispatchers.IO) {
+    suspend fun totalAmount(): Double = withContext(ioDispatcher) {
         loadAll().sumOf { it.amount }
     }
 
-    suspend fun count(): Int = withContext(Dispatchers.IO) {
+    suspend fun count(): Int = withContext(ioDispatcher) {
         loadAll().size
     }
 }
