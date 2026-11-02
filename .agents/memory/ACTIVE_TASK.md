@@ -4,16 +4,21 @@
 Build a native Android app that monitors UPI payment notifications, extracts payment amounts, announces them via TTS, and maintains local payment history.
 
 ## Status
-ALL 17 TASKS COMPLETE! Implementation plan `docs/superpowers/plans/2026-11-01-payvoice.md` fully executed and verified via Subagent-Driven Development (SDD).
+Core PayVoice application complete + Phase 1 Natural Voice Engine upgrade completed and verified (commit `f77fc98`).
 
 ## Key Project Facts
 - AGP 9.5.0, Kotlin 2.2.10, Gradle 9.6.0, JDK 25 toolchain via Foojay
 - compileSdk release(37), minSdk 28, targetSdk 37
 - Compose BOM 2026.02.01
-- Git repository active on branch `feat/payvoice-implementation` at HEAD `e8b8d12`
-- Test command: `.\gradlew testDebugUnitTest` (166/166 unit tests passing across 19 suites, 100% pass rate)
+- Git repository active on branch `main` at HEAD `f77fc98`
+- Test command: `.\gradlew testDebugUnitTest` (175/175 unit tests passing, 100% pass rate)
 - Build command: `.\gradlew assembleDebug` (Debug APK generated at `app/build/outputs/apk/debug/app-debug.apk`)
-- Strict constraints adhered to: Zero Firebase, zero Supabase, zero backend servers, zero external network APIs, zero Room/SQLite. All storage is 100% on-device (JSON Lines file + DataStore).
+- Voice Engine Upgrade (Phase 1):
+  - Explicit targeting of Google Speech Services (`com.google.android.tts`).
+  - Native Indian English (`en-IN`) language preference with fallback.
+  - Neural/local high-quality Indian voice profile selection.
+  - Attention chime (`ToneGenerator`) to wake phone amplifier and eliminate clipped words.
+  - Indian numbering converter (`NumberToWordsConverter`) supporting thousands, lakhs, crores, and paise.
 
 ## Plan: 17 Tasks (All Completed)
 1. [x] Domain Model + AmountExtractor (commit `41a7c0e`)
@@ -33,6 +38,7 @@ ALL 17 TASKS COMPLETE! Implementation plan `docs/superpowers/plans/2026-11-01-pa
 15. [x] Application class + singleton coordination (commit `a3599a0`)
 16. [x] Theme, polish, final UI wiring (commit `3bafb5d`)
 17. [x] Final integration test (commit `e8b8d12`)
+18. [x] Phase 1 Voice Quality Upgrade (commit `f77fc98`)
 
 ## Next Action
-Deliver final completion report and user onboarding/testing instructions.
+Ready for testing on device or emulator.
