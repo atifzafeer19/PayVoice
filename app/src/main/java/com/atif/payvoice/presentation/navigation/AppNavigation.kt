@@ -3,7 +3,6 @@ package com.atif.payvoice.presentation.navigation
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -17,6 +16,7 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import com.atif.payvoice.core.speech.SpeechManager
 import com.atif.payvoice.data.local.PaymentLocalStorage
 import com.atif.payvoice.data.local.SettingsLocalStorage
 import com.atif.payvoice.data.repository.PaymentRepository
@@ -25,6 +25,8 @@ import com.atif.payvoice.presentation.history.HistoryViewModel
 import com.atif.payvoice.presentation.home.HomeScreen
 import com.atif.payvoice.presentation.home.HomeViewModel
 import com.atif.payvoice.presentation.onboarding.OnboardingScreen
+import com.atif.payvoice.presentation.settings.SettingsScreen
+import com.atif.payvoice.presentation.settings.SettingsViewModel
 import com.atif.payvoice.service.PaymentNotificationService
 import kotlinx.coroutines.launch
 
@@ -39,6 +41,7 @@ object AppRoutes {
 fun AppNavigation(
     settingsStorage: SettingsLocalStorage,
     paymentRepository: PaymentRepository? = null,
+    speechManager: SpeechManager? = null,
     modifier: Modifier = Modifier,
     navController: NavHostController = rememberNavController()
 ) {
@@ -48,6 +51,12 @@ fun AppNavigation(
             PaymentLocalStorage(context.filesDir)
         ).also {
             PaymentNotificationService.paymentRepository = it
+        }
+    }
+    val currentSpeechManager = speechManager ?: remember {
+        PaymentNotificationService.speechManager ?: SpeechManager(context.applicationContext ?: context).also {
+            it.initialize()
+            PaymentNotificationService.speechManager = it
         }
     }
 
@@ -121,12 +130,19 @@ fun AppNavigation(
             )
         }
         composable(AppRoutes.SETTINGS) {
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(text = "Settings Screen")
-            }
+            val settingsViewModel: SettingsViewModel = viewModel(
+                factory = SettingsViewModel.provideFactory(
+                    settingsStorage = settingsStorage,
+                    speechManager = currentSpeechManager,
+                    context = context
+                )
+            )
+            SettingsScreen(
+                viewModel = settingsViewModel,
+                onNavigateBack = {
+                    navController.popBackStack()
+                }
+            )
         }
     }
 }
