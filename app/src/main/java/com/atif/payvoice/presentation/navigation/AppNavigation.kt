@@ -7,15 +7,23 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import com.atif.payvoice.data.local.PaymentLocalStorage
 import com.atif.payvoice.data.local.SettingsLocalStorage
+import com.atif.payvoice.data.repository.PaymentRepository
+import com.atif.payvoice.presentation.home.HomeScreen
+import com.atif.payvoice.presentation.home.HomeViewModel
 import com.atif.payvoice.presentation.onboarding.OnboardingScreen
+import com.atif.payvoice.service.PaymentNotificationService
 import kotlinx.coroutines.launch
 
 object AppRoutes {
@@ -28,9 +36,19 @@ object AppRoutes {
 @Composable
 fun AppNavigation(
     settingsStorage: SettingsLocalStorage,
+    paymentRepository: PaymentRepository? = null,
     modifier: Modifier = Modifier,
     navController: NavHostController = rememberNavController()
 ) {
+    val context = LocalContext.current
+    val repository = paymentRepository ?: remember {
+        PaymentNotificationService.paymentRepository ?: PaymentRepository(
+            PaymentLocalStorage(context.filesDir)
+        ).also {
+            PaymentNotificationService.paymentRepository = it
+        }
+    }
+
     val coroutineScope = rememberCoroutineScope()
     val onboardingCompleted by settingsStorage.onboardingCompleted.collectAsState(initial = null)
 
@@ -70,12 +88,22 @@ fun AppNavigation(
             )
         }
         composable(AppRoutes.HOME) {
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(text = "Home Screen")
-            }
+            val homeViewModel: HomeViewModel = viewModel(
+                factory = HomeViewModel.provideFactory(
+                    repository = repository,
+                    settingsStorage = settingsStorage,
+                    context = context
+                )
+            )
+            HomeScreen(
+                viewModel = homeViewModel,
+                onNavigateToHistory = {
+                    navController.navigate(AppRoutes.HISTORY)
+                },
+                onNavigateToSettings = {
+                    navController.navigate(AppRoutes.SETTINGS)
+                }
+            )
         }
         composable(AppRoutes.HISTORY) {
             Box(
