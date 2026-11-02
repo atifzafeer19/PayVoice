@@ -3,6 +3,7 @@ package com.atif.payvoice.service
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.util.Log
+import com.atif.payvoice.PayVoiceApplication
 import com.atif.payvoice.core.notification.NotificationData
 import com.atif.payvoice.core.notification.NotificationExtractor
 import com.atif.payvoice.core.speech.AnnouncementBuilder
@@ -30,12 +31,14 @@ class PaymentNotificationService(
     private val detectorOverride: PaymentDetector? = null,
     private val repositoryOverride: PaymentRepository? = null,
     private val settingsOverride: SettingsLocalStorage? = null,
-    private val speechOverride: SpeechManager? = null
+    private val speechOverride: SpeechManager? = null,
+    private val applicationOverride: PayVoiceApplication? = null
 ) : NotificationListenerService() {
 
     private val customScope: CoroutineScope? = scopeOverride
     private var serviceScope: CoroutineScope =
         scopeOverride ?: CoroutineScope(Dispatchers.Main + SupervisorJob())
+    private var attachedApp: PayVoiceApplication? = null
 
     private val currentDetector: PaymentDetector
         get() = detectorOverride ?: paymentDetector
@@ -60,40 +63,62 @@ class PaymentNotificationService(
             serviceScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
         }
 
-        if (speechManager == null && currentSpeechManager == null) {
-            try {
-                val ctx = applicationContext ?: this
-                speechManager = SpeechManager(ctx).apply { initialize() }
-            } catch (e: Exception) {
-                logError(TAG, "Failed to initialize SpeechManager in onCreate", e)
-            }
+        val app: PayVoiceApplication? = try {
+            (application as? PayVoiceApplication) ?: applicationOverride
+        } catch (_: Throwable) {
+            applicationOverride
         }
+        attachedApp = app
 
-        if (settingsLocalStorage == null && currentSettings == null) {
-            try {
-                val ctx = applicationContext ?: this
-                settingsLocalStorage = SettingsLocalStorage(ctx)
-            } catch (e: Exception) {
-                logError(TAG, "Failed to initialize SettingsLocalStorage in onCreate", e)
+        if (app != null) {
+            if (detectorOverride == null) {
+                paymentDetector = app.paymentDetector
             }
-        }
+            if (repositoryOverride == null) {
+                paymentRepository = app.paymentRepository
+            }
+            if (settingsOverride == null) {
+                settingsLocalStorage = app.settingsStorage
+            }
+            if (speechOverride == null) {
+                speechManager = app.speechManager
+            }
+        } else {
+            if (speechManager == null && currentSpeechManager == null) {
+                try {
+                    val ctx = applicationContext ?: this
+                    speechManager = SpeechManager(ctx).apply { initialize() }
+                } catch (e: Exception) {
+                    logError(TAG, "Failed to initialize SpeechManager in onCreate", e)
+                }
+            }
 
-        if (paymentRepository == null && currentRepository == null) {
-            try {
-                val dir = filesDir
-                if (dir != null) {
-                    val repo = PaymentRepository(PaymentLocalStorage(dir))
-                    paymentRepository = repo
-                    serviceScope.launch {
-                        try {
-                            repo.loadPayments()
-                        } catch (e: Exception) {
-                            logError(TAG, "Failed to load payments", e)
+            if (settingsLocalStorage == null && currentSettings == null) {
+                try {
+                    val ctx = applicationContext ?: this
+                    settingsLocalStorage = SettingsLocalStorage(ctx)
+                } catch (e: Exception) {
+                    logError(TAG, "Failed to initialize SettingsLocalStorage in onCreate", e)
+                }
+            }
+
+            if (paymentRepository == null && currentRepository == null) {
+                try {
+                    val dir = filesDir
+                    if (dir != null) {
+                        val repo = PaymentRepository(PaymentLocalStorage(dir))
+                        paymentRepository = repo
+                        serviceScope.launch {
+                            try {
+                                repo.loadPayments()
+                            } catch (e: Exception) {
+                                logError(TAG, "Failed to load payments", e)
+                            }
                         }
                     }
+                } catch (e: Exception) {
+                    logError(TAG, "Failed to initialize PaymentRepository in onCreate", e)
                 }
-            } catch (e: Exception) {
-                logError(TAG, "Failed to initialize PaymentRepository in onCreate", e)
             }
         }
     }
@@ -169,10 +194,12 @@ class PaymentNotificationService(
     }
 
     override fun onDestroy() {
-        try {
-            currentSpeechManager?.shutdown()
-        } catch (e: Exception) {
-            logError(TAG, "Failed to shutdown SpeechManager", e)
+        if (attachedApp == null || speechOverride != null) {
+            try {
+                currentSpeechManager?.shutdown()
+            } catch (e: Exception) {
+                logError(TAG, "Failed to shutdown SpeechManager", e)
+            }
         }
         serviceScope.cancel()
         _isServiceConnected.value = false

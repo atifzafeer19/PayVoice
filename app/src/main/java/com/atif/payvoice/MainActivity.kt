@@ -17,7 +17,10 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
-        val settingsStorage = SettingsLocalStorage(applicationContext)
+        val app = application as? PayVoiceApplication
+        val settingsStorage = app?.settingsStorage ?: SettingsLocalStorage(applicationContext)
+        val paymentRepository = app?.paymentRepository
+        val speechManager = app?.speechManager
 
         setContent {
             PayVoiceTheme {
@@ -25,7 +28,11 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    AppNavigation(settingsStorage = settingsStorage)
+                    AppNavigation(
+                        settingsStorage = settingsStorage,
+                        paymentRepository = paymentRepository,
+                        speechManager = speechManager
+                    )
                 }
             }
         }

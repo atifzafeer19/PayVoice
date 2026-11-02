@@ -16,6 +16,7 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import com.atif.payvoice.PayVoiceApplication
 import com.atif.payvoice.core.speech.SpeechManager
 import com.atif.payvoice.data.local.PaymentLocalStorage
 import com.atif.payvoice.data.local.SettingsLocalStorage
@@ -39,21 +40,27 @@ object AppRoutes {
 
 @Composable
 fun AppNavigation(
-    settingsStorage: SettingsLocalStorage,
+    settingsStorage: SettingsLocalStorage? = null,
     paymentRepository: PaymentRepository? = null,
     speechManager: SpeechManager? = null,
     modifier: Modifier = Modifier,
     navController: NavHostController = rememberNavController()
 ) {
     val context = LocalContext.current
-    val repository = paymentRepository ?: remember {
+    val app = context.applicationContext as? PayVoiceApplication
+
+    val currentSettingsStorage = settingsStorage ?: app?.settingsStorage ?: remember {
+        PaymentNotificationService.settingsLocalStorage ?: SettingsLocalStorage(context.applicationContext ?: context)
+    }
+
+    val repository = paymentRepository ?: app?.paymentRepository ?: remember {
         PaymentNotificationService.paymentRepository ?: PaymentRepository(
             PaymentLocalStorage(context.filesDir)
         ).also {
             PaymentNotificationService.paymentRepository = it
         }
     }
-    val currentSpeechManager = speechManager ?: remember {
+    val currentSpeechManager = speechManager ?: app?.speechManager ?: remember {
         PaymentNotificationService.speechManager ?: SpeechManager(context.applicationContext ?: context).also {
             it.initialize()
             PaymentNotificationService.speechManager = it
@@ -61,7 +68,7 @@ fun AppNavigation(
     }
 
     val coroutineScope = rememberCoroutineScope()
-    val onboardingCompleted by settingsStorage.onboardingCompleted.collectAsState(initial = null)
+    val onboardingCompleted by currentSettingsStorage.onboardingCompleted.collectAsState(initial = null)
 
     if (onboardingCompleted == null) {
         Box(
@@ -88,7 +95,7 @@ fun AppNavigation(
             OnboardingScreen(
                 onContinue = {
                     coroutineScope.launch {
-                        settingsStorage.setOnboardingCompleted(true)
+                        currentSettingsStorage.setOnboardingCompleted(true)
                     }
                     navController.navigate(AppRoutes.HOME) {
                         popUpTo(AppRoutes.ONBOARDING) {
@@ -102,7 +109,7 @@ fun AppNavigation(
             val homeViewModel: HomeViewModel = viewModel(
                 factory = HomeViewModel.provideFactory(
                     repository = repository,
-                    settingsStorage = settingsStorage,
+                    settingsStorage = currentSettingsStorage,
                     context = context
                 )
             )
@@ -132,7 +139,7 @@ fun AppNavigation(
         composable(AppRoutes.SETTINGS) {
             val settingsViewModel: SettingsViewModel = viewModel(
                 factory = SettingsViewModel.provideFactory(
-                    settingsStorage = settingsStorage,
+                    settingsStorage = currentSettingsStorage,
                     speechManager = currentSpeechManager,
                     context = context
                 )
