@@ -173,4 +173,34 @@ class AnnouncementBuilderTest {
         val result = AnnouncementBuilder.build(payment)
         assertEquals("Payment received. 750 rupees from Sunil Kumar.", result)
     }
+
+    @Test
+    fun `build with amount in words`() {
+        val payment = Payment(
+            id = "1",
+            amount = 500.0,
+            currency = "INR",
+            senderName = "Rahul",
+            sourceApp = "Google Pay",
+            transactionReference = null,
+            receivedAt = 0L
+        )
+        val result = AnnouncementBuilder.build(payment, includeSender = true, includeAmount = true, inWords = true)
+        assertEquals("Payment received. five hundred rupees from Rahul.", result)
+    }
+
+    @Test
+    fun `build with amount in words and paise`() {
+        val payment = Payment(
+            id = "1",
+            amount = 1250.50,
+            currency = "INR",
+            senderName = "Priya",
+            sourceApp = "PhonePe",
+            transactionReference = null,
+            receivedAt = 0L
+        )
+        val result = AnnouncementBuilder.build(payment, includeSender = true, includeAmount = true, inWords = true)
+        assertEquals("Payment received. one thousand two hundred and fifty rupees and fifty paise from Priya.", result)
+    }
 }
