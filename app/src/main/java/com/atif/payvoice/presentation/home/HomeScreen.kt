@@ -190,9 +190,9 @@ private fun MonitoringStatusCard(
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
             containerColor = if (notificationAccessGranted) {
-                Color(0xFFE8F5E9)
+                MaterialTheme.colorScheme.primaryContainer
             } else {
-                Color(0xFFFFEBEE)
+                MaterialTheme.colorScheme.errorContainer
             }
         )
     ) {
@@ -216,33 +216,37 @@ private fun MonitoringStatusCard(
                             modifier = Modifier
                                 .size(10.dp)
                                 .clip(CircleShape)
-                                .background(Color(0xFF2E7D32))
+                                .background(MaterialTheme.colorScheme.primary)
                         )
                         Text(
                             text = "Listening for Payments",
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold,
-                            color = Color(0xFF1B5E20)
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
                         )
                     } else {
                         Icon(
                             imageVector = Icons.Default.Warning,
                             contentDescription = "Access required",
-                            tint = Color(0xFFC62828),
+                            tint = MaterialTheme.colorScheme.error,
                             modifier = Modifier.size(16.dp)
                         )
                         Text(
                             text = "Notification Access Missing",
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold,
-                            color = Color(0xFFB71C1C)
+                            color = MaterialTheme.colorScheme.onErrorContainer
                         )
                     }
                 }
 
                 Surface(
                     shape = RoundedCornerShape(20.dp),
-                    color = if (voiceEnabled) Color(0xFFC8E6C9) else Color(0xFFE0E0E0)
+                    color = if (voiceEnabled) {
+                        MaterialTheme.colorScheme.surface.copy(alpha = 0.85f)
+                    } else {
+                        MaterialTheme.colorScheme.surface.copy(alpha = 0.45f)
+                    }
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
@@ -252,14 +256,14 @@ private fun MonitoringStatusCard(
                         Icon(
                             imageVector = if (voiceEnabled) Icons.AutoMirrored.Filled.VolumeUp else Icons.AutoMirrored.Filled.VolumeOff,
                             contentDescription = null,
-                            tint = if (voiceEnabled) Color(0xFF1B5E20) else Color(0xFF616161),
+                            tint = if (voiceEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(14.dp)
                         )
                         Text(
                             text = if (voiceEnabled) "Voice alerts ON" else "Voice alerts OFF",
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Medium,
-                            color = if (voiceEnabled) Color(0xFF1B5E20) else Color(0xFF616161)
+                            color = if (voiceEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
@@ -269,14 +273,14 @@ private fun MonitoringStatusCard(
                 Text(
                     text = "PayVoice cannot detect incoming payments without notification access permission.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = Color(0xFFB71C1C)
+                    color = MaterialTheme.colorScheme.onErrorContainer
                 )
 
                 Button(
                     onClick = onOpenSettings,
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFFC62828),
-                        contentColor = Color.White
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError
                     ),
                     shape = RoundedCornerShape(10.dp),
                     modifier = Modifier.fillMaxWidth()
@@ -438,7 +442,7 @@ private fun PaymentListItem(
                 text = String.format(Locale.getDefault(), "+₹%.2f", payment.amount),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
-                color = Color(0xFF2E7D32)
+                color = MaterialTheme.colorScheme.primary
             )
         }
     }

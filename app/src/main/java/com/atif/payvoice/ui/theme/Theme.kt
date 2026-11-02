@@ -9,35 +9,71 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
 
 private val DarkColorScheme = darkColorScheme(
-    primary = Purple80,
-    secondary = PurpleGrey80,
-    tertiary = Pink80
+    primary = MerchantGreenDark,
+    onPrimary = OnMerchantGreenDark,
+    primaryContainer = MerchantGreenContainerDark,
+    onPrimaryContainer = OnMerchantGreenContainerDark,
+    secondary = MerchantTealDark,
+    onSecondary = OnMerchantTealDark,
+    secondaryContainer = MerchantTealContainerDark,
+    onSecondaryContainer = OnMerchantTealContainerDark,
+    tertiary = MerchantBlueDark,
+    onTertiary = OnMerchantBlueDark,
+    tertiaryContainer = MerchantBlueContainerDark,
+    onTertiaryContainer = OnMerchantBlueContainerDark,
+    background = MerchantBackgroundDark,
+    onBackground = MerchantOnBackgroundDark,
+    surface = MerchantSurfaceDark,
+    onSurface = MerchantOnSurfaceDark,
+    surfaceVariant = MerchantSurfaceVariantDark,
+    onSurfaceVariant = MerchantOnSurfaceVariantDark,
+    outline = MerchantOutlineDark,
+    outlineVariant = MerchantOutlineVariantDark,
+    error = MerchantErrorDark,
+    onError = MerchantOnErrorDark,
+    errorContainer = MerchantErrorContainerDark,
+    onErrorContainer = MerchantOnErrorContainerDark
 )
 
 private val LightColorScheme = lightColorScheme(
-    primary = Purple40,
-    secondary = PurpleGrey40,
-    tertiary = Pink40
-
-    /* Other default colors to override
-    background = Color(0xFFFFFBFE),
-    surface = Color(0xFFFFFBFE),
-    onPrimary = Color.White,
-    onSecondary = Color.White,
-    onTertiary = Color.White,
-    onBackground = Color(0xFF1C1B1F),
-    onSurface = Color(0xFF1C1B1F),
-    */
+    primary = MerchantGreenLight,
+    onPrimary = OnMerchantGreenLight,
+    primaryContainer = MerchantGreenContainerLight,
+    onPrimaryContainer = OnMerchantGreenContainerLight,
+    secondary = MerchantTealLight,
+    onSecondary = OnMerchantTealLight,
+    secondaryContainer = MerchantTealContainerLight,
+    onSecondaryContainer = OnMerchantTealContainerLight,
+    tertiary = MerchantBlueLight,
+    onTertiary = OnMerchantBlueLight,
+    tertiaryContainer = MerchantBlueContainerLight,
+    onTertiaryContainer = OnMerchantBlueContainerLight,
+    background = MerchantBackgroundLight,
+    onBackground = MerchantOnBackgroundLight,
+    surface = MerchantSurfaceLight,
+    onSurface = MerchantOnSurfaceLight,
+    surfaceVariant = MerchantSurfaceVariantLight,
+    onSurfaceVariant = MerchantOnSurfaceVariantLight,
+    outline = MerchantOutlineLight,
+    outlineVariant = MerchantOutlineVariantLight,
+    error = MerchantErrorLight,
+    onError = MerchantOnErrorLight,
+    errorContainer = MerchantErrorContainerLight,
+    onErrorContainer = MerchantOnErrorContainerLight
 )
 
 @Composable
 fun PayVoiceTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    // Dynamic color is available on Android 12+
-    dynamicColor: Boolean = true,
+    // Default to false so merchant brand colors are consistently preserved
+    dynamicColor: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val colorScheme = when {
@@ -48,6 +84,18 @@ fun PayVoiceTheme(
 
         darkTheme -> DarkColorScheme
         else -> LightColorScheme
+    }
+
+    val view = LocalView.current
+    if (!view.isInEditMode) {
+        SideEffect {
+            val window = (view.context as? Activity)?.window
+            if (window != null) {
+                val insetsController = WindowCompat.getInsetsController(window, view)
+                insetsController.isAppearanceLightStatusBars = !darkTheme
+                insetsController.isAppearanceLightNavigationBars = !darkTheme
+            }
+        }
     }
 
     MaterialTheme(

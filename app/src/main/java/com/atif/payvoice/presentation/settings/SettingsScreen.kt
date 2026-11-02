@@ -443,7 +443,11 @@ private fun NotificationAccessCard(
 
                 Surface(
                     shape = RoundedCornerShape(20.dp),
-                    color = if (notificationAccessEnabled) Color(0xFFE8F5E9) else Color(0xFFFFEBEE)
+                    color = if (notificationAccessEnabled) {
+                        MaterialTheme.colorScheme.primaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.errorContainer
+                    }
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
@@ -455,26 +459,26 @@ private fun NotificationAccessCard(
                                 modifier = Modifier
                                     .size(8.dp)
                                     .clip(CircleShape)
-                                    .background(Color(0xFF2E7D32))
+                                    .background(MaterialTheme.colorScheme.primary)
                             )
                             Text(
                                 text = "Active",
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.SemiBold,
-                                color = Color(0xFF1B5E20)
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
                             )
                         } else {
                             Icon(
                                 imageVector = Icons.Default.Warning,
                                 contentDescription = null,
-                                tint = Color(0xFFC62828),
+                                tint = MaterialTheme.colorScheme.error,
                                 modifier = Modifier.size(12.dp)
                             )
                             Text(
                                 text = "Permission Needed",
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.SemiBold,
-                                color = Color(0xFFB71C1C)
+                                color = MaterialTheme.colorScheme.onErrorContainer
                             )
                         }
                     }

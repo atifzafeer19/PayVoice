@@ -8,7 +8,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
+import com.atif.payvoice.core.speech.SpeechManager
+import com.atif.payvoice.data.local.PaymentLocalStorage
 import com.atif.payvoice.data.local.SettingsLocalStorage
+import com.atif.payvoice.data.repository.PaymentRepository
 import com.atif.payvoice.presentation.navigation.AppNavigation
 import com.atif.payvoice.ui.theme.PayVoiceTheme
 
@@ -19,8 +22,12 @@ class MainActivity : ComponentActivity() {
 
         val app = application as? PayVoiceApplication
         val settingsStorage = app?.settingsStorage ?: SettingsLocalStorage(applicationContext)
-        val paymentRepository = app?.paymentRepository
-        val speechManager = app?.speechManager
+        val paymentRepository = app?.paymentRepository ?: PaymentRepository(
+            PaymentLocalStorage(filesDir)
+        )
+        val speechManager = app?.speechManager ?: SpeechManager(applicationContext).apply {
+            initialize()
+        }
 
         setContent {
             PayVoiceTheme {

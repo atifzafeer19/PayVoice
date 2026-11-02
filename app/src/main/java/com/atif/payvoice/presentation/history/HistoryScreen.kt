@@ -342,7 +342,7 @@ private fun PaymentHistoryItem(
                     text = String.format(Locale.getDefault(), "+₹%.2f", payment.amount),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
-                    color = Color(0xFF2E7D32)
+                    color = MaterialTheme.colorScheme.primary
                 )
             }
 

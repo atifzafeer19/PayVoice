@@ -222,7 +222,7 @@ fun OnboardingScreen(
                             Surface(
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(12.dp),
-                                color = Color(0xFFE8F5E9)
+                                color = MaterialTheme.colorScheme.primaryContainer
                             ) {
                                 Row(
                                     modifier = Modifier.padding(12.dp),
@@ -231,13 +231,13 @@ fun OnboardingScreen(
                                     Box(
                                         modifier = Modifier
                                             .size(32.dp)
-                                            .background(Color(0xFF2E7D32), CircleShape),
+                                            .background(MaterialTheme.colorScheme.primary, CircleShape),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Icon(
                                             imageVector = Icons.Default.Check,
                                             contentDescription = "Access Granted",
-                                            tint = Color.White,
+                                            tint = MaterialTheme.colorScheme.onPrimary,
                                             modifier = Modifier.size(20.dp)
                                         )
                                     }
@@ -248,12 +248,12 @@ fun OnboardingScreen(
                                             style = MaterialTheme.typography.labelLarge.copy(
                                                 fontWeight = FontWeight.Bold
                                             ),
-                                            color = Color(0xFF2E7D32)
+                                            color = MaterialTheme.colorScheme.onPrimaryContainer
                                         )
                                         Text(
                                             text = "PayVoice is ready to announce payments",
                                             style = MaterialTheme.typography.bodySmall,
-                                            color = Color(0xFF1B5E20)
+                                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
                                         )
                                     }
                                 }
@@ -262,7 +262,7 @@ fun OnboardingScreen(
                             Surface(
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(12.dp),
-                                color = Color(0xFFFFEBEE)
+                                color = MaterialTheme.colorScheme.errorContainer
                             ) {
                                 Row(
                                     modifier = Modifier.padding(12.dp),
@@ -271,13 +271,13 @@ fun OnboardingScreen(
                                     Box(
                                         modifier = Modifier
                                             .size(32.dp)
-                                            .background(Color(0xFFC62828), CircleShape),
+                                            .background(MaterialTheme.colorScheme.error, CircleShape),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Icon(
                                             imageVector = Icons.Default.Warning,
                                             contentDescription = "Access Not Granted",
-                                            tint = Color.White,
+                                            tint = MaterialTheme.colorScheme.onError,
                                             modifier = Modifier.size(18.dp)
                                         )
                                     }
@@ -288,12 +288,12 @@ fun OnboardingScreen(
                                             style = MaterialTheme.typography.labelLarge.copy(
                                                 fontWeight = FontWeight.Bold
                                             ),
-                                            color = Color(0xFFC62828)
+                                            color = MaterialTheme.colorScheme.onErrorContainer
                                         )
                                         Text(
                                             text = "Permission is required to hear payment alerts",
                                             style = MaterialTheme.typography.bodySmall,
-                                            color = Color(0xFFB71C1C)
+                                            color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.85f)
                                         )
                                     }
                                 }
