@@ -12,3 +12,5 @@ app/build/
 local.properties
 .agents/plugins/
 .agents/skills/
+*.log
+*notification_logs.txt

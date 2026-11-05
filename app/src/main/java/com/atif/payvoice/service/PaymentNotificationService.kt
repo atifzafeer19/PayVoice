@@ -6,6 +6,7 @@ import android.util.Log
 import com.atif.payvoice.PayVoiceApplication
 import com.atif.payvoice.core.notification.NotificationData
 import com.atif.payvoice.core.notification.NotificationExtractor
+import com.atif.payvoice.core.notification.NotificationLogger
 import com.atif.payvoice.core.speech.AnnouncementBuilder
 import com.atif.payvoice.core.speech.SpeechManager
 import com.atif.payvoice.data.local.PaymentLocalStorage
@@ -32,44 +33,47 @@ class PaymentNotificationService(
     private val repositoryOverride: PaymentRepository? = null,
     private val settingsOverride: SettingsLocalStorage? = null,
     private val speechOverride: SpeechManager? = null,
-    private val applicationOverride: PayVoiceApplication? = null
+    private val applicationOverride: PayVoiceApplication? = null,
+    private val callbackOverride: ((Payment) -> Unit)? = null,
+    private val extractorOverride: ((StatusBarNotification) -> NotificationData)? = null
 ) : NotificationListenerService() {
 
-    private val customScope: CoroutineScope? = scopeOverride
-    private var serviceScope: CoroutineScope =
-        scopeOverride ?: CoroutineScope(Dispatchers.Main + SupervisorJob())
+    private val serviceScope: CoroutineScope = scopeOverride ?: CoroutineScope(Dispatchers.Main + SupervisorJob())
+
+    private var localRepository: PaymentRepository? = null
+    private var localSettings: SettingsLocalStorage? = null
+    private var localSpeechManager: SpeechManager? = null
     private var attachedApp: PayVoiceApplication? = null
 
     private val currentDetector: PaymentDetector
-        get() = detectorOverride ?: paymentDetector
+        get() = detectorOverride ?: attachedApp?.paymentDetector ?: paymentDetector
 
     private val currentRepository: PaymentRepository?
-        get() = repositoryOverride ?: paymentRepository
+        get() = repositoryOverride ?: localRepository ?: attachedApp?.paymentRepository ?: paymentRepository
 
     private val currentSettings: SettingsLocalStorage?
-        get() = settingsOverride ?: settingsLocalStorage
+        get() = settingsOverride ?: localSettings ?: attachedApp?.settingsStorage ?: settingsLocalStorage
 
     private val currentSpeechManager: SpeechManager?
-        get() = speechOverride ?: speechManager
+        get() = speechOverride ?: localSpeechManager ?: attachedApp?.speechManager ?: speechManager
+
+    private val currentCallback: ((Payment) -> Unit)?
+        get() = callbackOverride ?: onPaymentDetected
 
     override fun onCreate() {
         try {
             super.onCreate()
         } catch (_: Throwable) {
-            // Ignored for testing environments where super is a stub
+            // Ignored for testing environments
         }
 
-        if (customScope == null) {
-            serviceScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
-        }
-
-        val app: PayVoiceApplication? = try {
-            (application as? PayVoiceApplication) ?: applicationOverride
+        try {
+            attachedApp = (application as? PayVoiceApplication) ?: applicationOverride
         } catch (_: Throwable) {
-            applicationOverride
+            attachedApp = applicationOverride
         }
-        attachedApp = app
 
+        val app = attachedApp
         if (app != null) {
             if (detectorOverride == null) {
                 paymentDetector = app.paymentDetector
@@ -84,36 +88,34 @@ class PaymentNotificationService(
                 speechManager = app.speechManager
             }
         } else {
-            if (speechManager == null && currentSpeechManager == null) {
+            if (speechOverride == null && speechManager == null && localSpeechManager == null) {
                 try {
-                    val ctx = applicationContext ?: this
-                    speechManager = SpeechManager(ctx).apply { initialize() }
+                    val context = applicationContext ?: this
+                    localSpeechManager = SpeechManager(context).apply { initialize() }
                 } catch (e: Exception) {
                     logError(TAG, "Failed to initialize SpeechManager in onCreate", e)
                 }
             }
 
-            if (settingsLocalStorage == null && currentSettings == null) {
+            if (settingsOverride == null && settingsLocalStorage == null && localSettings == null) {
                 try {
-                    val ctx = applicationContext ?: this
-                    settingsLocalStorage = SettingsLocalStorage(ctx)
+                    val context = applicationContext ?: this
+                    localSettings = SettingsLocalStorage(context)
                 } catch (e: Exception) {
                     logError(TAG, "Failed to initialize SettingsLocalStorage in onCreate", e)
                 }
             }
 
-            if (paymentRepository == null && currentRepository == null) {
+            if (repositoryOverride == null && paymentRepository == null && localRepository == null) {
                 try {
-                    val dir = filesDir
-                    if (dir != null) {
-                        val repo = PaymentRepository(PaymentLocalStorage(dir))
-                        paymentRepository = repo
-                        serviceScope.launch {
-                            try {
-                                repo.loadPayments()
-                            } catch (e: Exception) {
-                                logError(TAG, "Failed to load payments", e)
-                            }
+                    val storage = PaymentLocalStorage(filesDir)
+                    val repo = PaymentRepository(storage)
+                    localRepository = repo
+                    serviceScope.launch {
+                        try {
+                            repo.loadPayments()
+                        } catch (e: Exception) {
+                            logError(TAG, "Failed to preload payments in onCreate", e)
                         }
                     }
                 } catch (e: Exception) {
@@ -131,6 +133,10 @@ class PaymentNotificationService(
         }
         _isServiceConnected.value = true
         logDebug(TAG, "Notification listener connected")
+        NotificationLogger.logEvent(
+            context = try { applicationContext ?: this } catch (_: Throwable) { null },
+            eventMessage = "PaymentNotificationService CONNECTED by Android OS. Ready to capture notifications."
+        )
     }
 
     override fun onListenerDisconnected() {
@@ -141,6 +147,10 @@ class PaymentNotificationService(
         }
         _isServiceConnected.value = false
         logDebug(TAG, "Notification listener disconnected")
+        NotificationLogger.logEvent(
+            context = try { applicationContext ?: this } catch (_: Throwable) { null },
+            eventMessage = "PaymentNotificationService DISCONNECTED by Android OS."
+        )
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
@@ -156,12 +166,22 @@ class PaymentNotificationService(
             processNotification(notificationData)
         } catch (e: Exception) {
             logError(TAG, "Error processing notification", e)
+            NotificationLogger.logEvent(
+                context = try { applicationContext ?: this } catch (_: Throwable) { null },
+                eventMessage = "Error processing notification from ${sbn.packageName}: ${e.message}"
+            )
         }
     }
 
     fun processNotification(notificationData: NotificationData): kotlinx.coroutines.Job? {
         try {
-            val payment = currentDetector.detect(notificationData) ?: return null
+            val payment = currentDetector.detect(notificationData)
+            NotificationLogger.logNotification(
+                context = try { applicationContext ?: this } catch (_: Throwable) { null },
+                data = notificationData,
+                detectedPayment = payment
+            )
+            if (payment == null) return null
 
             return serviceScope.launch {
                 try {
