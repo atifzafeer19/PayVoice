@@ -11,13 +11,62 @@ import org.junit.Test
 class PhonePeParserTest {
     private val parser = PhonePeParser()
     private val pkg = "com.phonepe.app"
+    private val businessPkg = "com.phonepe.app.business"
 
     @Test fun `canParse returns true for PhonePe package`() {
         assertTrue(parser.canParse(pkg))
     }
 
+    @Test fun `canParse returns true for PhonePe business package`() {
+        assertTrue(parser.canParse(businessPkg))
+    }
+
     @Test fun `canParse returns false for other package`() {
         assertFalse(parser.canParse("com.example.other"))
+    }
+
+    @Test fun `parses real PhonePe notification from live device`() {
+        // Real log samples from user's live device:
+        val n1 = NotificationData(
+            packageName = pkg,
+            title = "Money received",
+            text = "PRITHA MAHINDAR has sent ₹80 to your bank account Indian Overseas Bank-6348",
+            bigText = "PRITHA MAHINDAR has sent ₹80 to your bank account Indian Overseas Bank-6348",
+            timestamp = System.currentTimeMillis(),
+            key = "phonepe_real_1"
+        )
+        val p1 = parser.parse(n1)
+        assertNotNull(p1)
+        assertEquals(80.0, p1!!.amount, 0.01)
+        assertEquals("PRITHA MAHINDAR", p1.senderName)
+        assertEquals("PhonePe", p1.sourceApp)
+        assertEquals("INR", p1.currency)
+
+        val n2 = NotificationData(
+            packageName = pkg,
+            title = "Money received",
+            text = "SHRABANTI  KHAN has sent ₹300 to your bank account Indian Overseas Bank-6348",
+            bigText = "SHRABANTI  KHAN has sent ₹300 to your bank account Indian Overseas Bank-6348",
+            timestamp = System.currentTimeMillis(),
+            key = "phonepe_real_2"
+        )
+        val p2 = parser.parse(n2)
+        assertNotNull(p2)
+        assertEquals(300.0, p2!!.amount, 0.01)
+        assertEquals("SHRABANTI KHAN", p2.senderName)
+        assertEquals("PhonePe", p2.sourceApp)
+    }
+
+    @Test fun `ignores real PhonePe promotional notification`() {
+        val n = NotificationData(
+            packageName = pkg,
+            title = "Save in Gold this festive season 🌟",
+            text = "₹30 saved daily → ₹5,400 saved in Gold in 6 months! Set up 𝗗𝗮𝗶𝗹𝘆 𝗦𝗮𝘃𝗶𝗻𝗴𝘀 today.",
+            bigText = "₹30 saved daily → ₹5,400 saved in Gold in 6 months! Set up 𝗗𝗮𝗶𝗹𝘆 𝗦𝗮𝘃𝗶𝗻𝗴𝘀 today.",
+            timestamp = System.currentTimeMillis(),
+            key = "phonepe_promo"
+        )
+        assertNull(parser.parse(n))
     }
 
     @Test fun `parses received payment`() {

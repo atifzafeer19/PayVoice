@@ -11,13 +11,77 @@ import org.junit.Test
 class GooglePayParserTest {
     private val parser = GooglePayParser()
     private val pkg = "com.google.android.apps.nbu.paisa.user"
+    private val merchantPkg = "com.google.android.apps.nbu.paisa.merchant"
 
     @Test fun `canParse returns true for Google Pay package`() {
         assertTrue(parser.canParse(pkg))
     }
 
+    @Test fun `canParse returns true for Google Pay merchant package`() {
+        assertTrue(parser.canParse(merchantPkg))
+    }
+
     @Test fun `canParse returns false for other package`() {
         assertFalse(parser.canParse("com.example.other"))
+    }
+
+    @Test fun `parses real Google Pay notification with paid you in title`() {
+        // Real log samples from user's live device:
+        val n1 = NotificationData(
+            packageName = pkg,
+            title = "SK RAMIJUL ISLAM paid you ₹60.00",
+            text = "Payment from PhonePe",
+            bigText = "Payment from PhonePe",
+            timestamp = System.currentTimeMillis(),
+            key = "gpay_real_1"
+        )
+        val p1 = parser.parse(n1)
+        assertNotNull(p1)
+        assertEquals(60.0, p1!!.amount, 0.01)
+        assertEquals("SK RAMIJUL ISLAM", p1.senderName)
+        assertEquals("Google Pay", p1.sourceApp)
+        assertEquals("INR", p1.currency)
+
+        val n2 = NotificationData(
+            packageName = pkg,
+            title = "RUPA BIBI paid you ₹100.00",
+            text = "Payment from PhonePe",
+            bigText = "Payment from PhonePe",
+            timestamp = System.currentTimeMillis(),
+            key = "gpay_real_2"
+        )
+        val p2 = parser.parse(n2)
+        assertNotNull(p2)
+        assertEquals(100.0, p2!!.amount, 0.01)
+        assertEquals("RUPA BIBI", p2.senderName)
+
+        val n3 = NotificationData(
+            packageName = pkg,
+            title = "SUJIT KUMAR DAS paid you ₹150.00",
+            text = "Tap to view.",
+            bigText = "Tap to view.",
+            timestamp = System.currentTimeMillis(),
+            key = "gpay_real_3"
+        )
+        val p3 = parser.parse(n3)
+        assertNotNull(p3)
+        assertEquals(150.0, p3!!.amount, 0.01)
+        assertEquals("SUJIT KUMAR DAS", p3.senderName)
+    }
+
+    @Test fun `parses real Google Pay notification with sent you in title`() {
+        val n = NotificationData(
+            packageName = pkg,
+            title = "Alice sent you ₹250",
+            text = "Payment from UPI",
+            bigText = null,
+            timestamp = System.currentTimeMillis(),
+            key = "gpay_sent_you"
+        )
+        val p = parser.parse(n)
+        assertNotNull(p)
+        assertEquals(250.0, p!!.amount, 0.01)
+        assertEquals("Alice", p.senderName)
     }
 
     @Test fun `parses received payment`() {
@@ -32,6 +96,11 @@ class GooglePayParserTest {
 
     @Test fun `ignores sent payment`() {
         val n = NotificationData(pkg, "Google Pay", "Sent ₹500 to Rahul", null, System.currentTimeMillis(), "key2")
+        assertNull(parser.parse(n))
+    }
+
+    @Test fun `ignores you paid payment`() {
+        val n = NotificationData(pkg, "Google Pay", "You paid ₹500 to Merchant", null, System.currentTimeMillis(), "key2_b")
         assertNull(parser.parse(n))
     }
 

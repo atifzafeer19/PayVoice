@@ -61,9 +61,11 @@ open class PayVoiceApplication : Application() {
             parsers = listOf(
                 GooglePayParser(),
                 PhonePeParser(),
-                PaytmParser()
+                PaytmParser(),
+                GenericUPIParser()
             ),
-            fallbackParser = GenericUPIParser()
+            // Bank SMS messages from message app disabled/commented out for now as requested
+            fallbackParser = null // GenericUPIParser() commented out to focus on Google Pay and PhonePe
         )
     }
 

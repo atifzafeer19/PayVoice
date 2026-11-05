@@ -6,22 +6,34 @@ import java.util.concurrent.ConcurrentHashMap
 
 class PaymentDetector(
     private val parsers: List<PaymentParser>,
-    private val fallbackParser: GenericUPIParser = GenericUPIParser(),
+    private val fallbackParser: GenericUPIParser? = null,
     private val timeProvider: () -> Long = { System.currentTimeMillis() }
 ) {
     companion object {
         const val DEDUP_WINDOW_MS = 30_000L
         const val EXPIRATION_WINDOW_MS = 60_000L
+
+        // SMS / Messaging applications explicitly excluded from payment announcements
+        val EXCLUDED_PACKAGES = setOf(
+            "com.google.android.apps.messaging",
+            "com.android.mms",
+            "com.samsung.android.messaging"
+        )
     }
 
     internal val dedupCache = ConcurrentHashMap<String, Long>()
 
     fun detect(notification: NotificationData): Payment? {
+        // Exclude bank SMS messages from message apps as requested
+        if (notification.packageName in EXCLUDED_PACKAGES) {
+            return null
+        }
+
         val matchingParsers = parsers.filter { it.canParse(notification.packageName) }
         val payment = if (matchingParsers.isNotEmpty()) {
             matchingParsers.firstNotNullOfOrNull { it.parse(notification) }
         } else {
-            fallbackParser.parse(notification)
+            fallbackParser?.parse(notification)
         } ?: return null
 
         val now = timeProvider()

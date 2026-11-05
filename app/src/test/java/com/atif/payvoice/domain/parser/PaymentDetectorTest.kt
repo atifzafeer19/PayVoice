@@ -80,6 +80,20 @@ class PaymentDetectorTest {
     }
 
     @Test
+    fun `ignores bank SMS from messaging applications`() {
+        val messagingNotif = NotificationData(
+            packageName = "com.google.android.apps.messaging",
+            title = "AD-IOBCHN-S",
+            text = "Your a/c no. XXXXX48 is credited by Rs.100.00 on 2026-11-05 19:20:25.851, from RAJA BACHAR...",
+            bigText = null,
+            timestamp = currentTime,
+            key = "msg_1"
+        )
+        val payment = detector.detect(messagingNotif)
+        assertNull("Messaging app notifications (Bank SMS) must be excluded from payment announcements", payment)
+    }
+
+    @Test
     fun `falls back to GenericUPIParser for unknown package with valid payment text`() {
         val bankNotif = NotificationData(
             packageName = "com.sbi.upi",

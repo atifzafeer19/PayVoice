@@ -7,25 +7,39 @@ import java.util.UUID
 class GooglePayParser : PaymentParser {
     companion object {
         const val PACKAGE_NAME = "com.google.android.apps.nbu.paisa.user"
+        const val PACKAGE_NAME_USER = "com.google.android.apps.nbu.paisa.user"
+        const val PACKAGE_NAME_MERCHANT = "com.google.android.apps.nbu.paisa.merchant"
         const val SOURCE_APP = "Google Pay"
         const val CURRENCY_INR = "INR"
 
-        private val INCOMING_REGEX = Regex(
-            """\b(?:received|credited)\b""",
-            RegexOption.IGNORE_CASE
-        )
+        // Outgoing, requested, or failed payments: MUST BE IGNORED
         private val OUTGOING_REGEX = Regex(
-            """\b(?:sent|paid|debited|requested|request|declined|failed)\b""",
+            """\b(?:you\s+paid|paid\s+to|payment\s+to|you\s+sent|sent\s+to|debited|requested|request\s+from|declined|failed)\b|^paid\s+(?:₹|rs\.?|inr|\d)|^sent\s+(?:₹|rs\.?|inr|\d)""",
             RegexOption.IGNORE_CASE
         )
-        private val SENDER_REGEX = Regex(
-            """\bfrom\s+([A-Za-z0-9\s]+?)(?:\s+(?:via|on|for|ref|upi)\b|[.,;:(₹|]|\s+(?:rs\.?|inr)|\s*${'$'})""",
+
+        // Real Google Pay format: "<Sender> paid you ₹<amount>" or "<Sender> sent you ₹<amount>"
+        // Log examples: "SK RAMIJUL ISLAM paid you ₹60.00", "RUPA BIBI paid you ₹100.00", "SUJIT KUMAR DAS paid you ₹150.00"
+        private val PAID_YOU_REGEX = Regex(
+            """^([A-Za-z0-9\s]+?)\s+(?:paid|sent)\s+you\s+(?:₹|\b(?:rs\.?|inr))\s*([\d,]+(?:\.\d{1,2})?)""",
+            RegexOption.IGNORE_CASE
+        )
+
+        // Standard incoming keywords: "received", "credited", "payment received"
+        private val INCOMING_KEYWORD_REGEX = Regex(
+            """\b(?:received|credited|payment\s+received)\b""",
+            RegexOption.IGNORE_CASE
+        )
+
+        // Sender extraction for "from <Sender>"
+        private val SENDER_FROM_REGEX = Regex(
+            """\bfrom\s+([A-Za-z0-9\s]+?)(?:\s+(?:via|on|for|ref|upi|to)\b|[.,;:(₹|]|\s+(?:rs\.?|inr)|\s*${'$'})""",
             RegexOption.IGNORE_CASE
         )
     }
 
     override fun canParse(packageName: String): Boolean {
-        return packageName == PACKAGE_NAME
+        return packageName == PACKAGE_NAME_USER || packageName == PACKAGE_NAME_MERCHANT
     }
 
     override fun parse(notification: NotificationData): Payment? {
@@ -33,7 +47,8 @@ class GooglePayParser : PaymentParser {
             return null
         }
 
-        val textCandidates = listOfNotNull(notification.text, notification.bigText)
+        // Include title, text, and bigText so information in title is never missed
+        val textCandidates = listOfNotNull(notification.title, notification.text, notification.bigText)
             .map { it.trim() }
             .filter { it.isNotEmpty() }
             .distinct()
@@ -44,19 +59,43 @@ class GooglePayParser : PaymentParser {
 
         val fullText = textCandidates.joinToString(" ")
 
-        if (OUTGOING_REGEX.containsMatchIn(fullText)) {
-            return null
+        // Check if any candidate or combined text signals an outgoing/failed transaction
+        for (candidate in textCandidates) {
+            if (OUTGOING_REGEX.containsMatchIn(candidate)) {
+                return null
+            }
         }
 
-        if (!INCOMING_REGEX.containsMatchIn(fullText)) {
+        // 1. Try real Google Pay format: "<Sender> paid you ₹<amount>"
+        for (candidate in textCandidates) {
+            val paidYouMatch = PAID_YOU_REGEX.find(candidate)
+            if (paidYouMatch != null) {
+                val rawSender = paidYouMatch.groupValues[1].replace(Regex("\\s+"), " ").trim()
+                val amountStr = paidYouMatch.groupValues[2].replace(",", "").trim()
+                val amount = amountStr.toDoubleOrNull() ?: AmountExtractor.extract(candidate) ?: continue
+                return Payment(
+                    id = UUID.randomUUID().toString(),
+                    amount = amount,
+                    currency = CURRENCY_INR,
+                    senderName = rawSender.takeIf { it.isNotEmpty() },
+                    sourceApp = SOURCE_APP,
+                    transactionReference = null,
+                    receivedAt = notification.timestamp
+                )
+            }
+        }
+
+        // 2. Standard format: requires incoming keyword like "received" or "credited"
+        if (!INCOMING_KEYWORD_REGEX.containsMatchIn(fullText)) {
             return null
         }
 
         val amount = AmountExtractor.extract(fullText) ?: return null
 
-        val senderName = SENDER_REGEX.find(fullText)
+        val senderName = SENDER_FROM_REGEX.find(fullText)
             ?.groupValues
             ?.get(1)
+            ?.replace(Regex("\\s+"), " ")
             ?.trim()
             ?.takeIf { it.isNotEmpty() }
 
